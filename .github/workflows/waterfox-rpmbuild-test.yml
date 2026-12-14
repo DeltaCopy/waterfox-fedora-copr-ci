@@ -25,16 +25,21 @@ jobs:
           repository: ${{ github.repository }}
           sparse-checkout-cone-mode: false
       - name: Install dependencies
-        run: sudo dnf install -y -q copr-cli python3 git gawk jq rpmdevtools rpmlint curl
+        run: sudo dnf install -y -q copr-cli python3 git gawk jq rpmdevtools rpmlint curl git
       - name: Get latest tag
         run: |
           # get latest release tag from remote
-
-          latest_tag=$(curl -s https://api.github.com/repos/$REPO_DEV/$REPO_NAME/releases/latest |  jq -r '.tag_name')
+          latest_tag=$(git -c 'versionsort.suffix=-' ls-remote --exit-code --refs --sort='version:refname' --tags $BUILD_REPO '*.*' \
+                       | tail --lines=1 | cut --delimiter='/' --fields=3)
 
           echo "INFO: Latest tag = $latest_tag"
           test ! -z "$latest_tag" && echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV" \
           || echo "ERROR: Latest tag not found" || exit 1
+
+           # use the tag name but remove the 'v' for the asset name to publish
+          tagname=$(echo $latest_tag | sed 's/v//')
+
+          echo "VERSION=$tagname" >> "$GITHUB_OUTPUT"
 
           sed -i "s/.*%define release_tag.*/%define release_tag ${latest_tag}/" ${{ env.SPEC }}
 

@@ -23,74 +23,73 @@ jobs:
     outputs:
       VERSION: ${{ steps.step_version.outputs.VERSION }}
     steps:
-    - name: Install jq
-      run: sudo apt-get update -y && sudo apt-get install -y jq
-    - name: Get latest version
-      id: step_version
-      run: |
-        # get latest release tag from remote
+      - name: Install git
+        run: sudo apt-get update -y && sudo apt-get install -y git
+      - name: Get latest version
+        id: step_version
+        run: |
+          # get latest release tag from remote
+          latest_tag=$(git -c 'versionsort.suffix=-' ls-remote --exit-code --refs --sort='version:refname' --tags $BUILD_REPO '*.*' \
+                       | tail --lines=1 | cut --delimiter='/' --fields=3)
 
-          latest_release_tag=$(curl -s https://api.github.com/repos/$REPO_DEV/$REPO_NAME/releases/latest |  jq -r '.tag_name')
+          echo "INFO: Latest tag = $latest_tag"
+          test ! -z "$latest_tag" && echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV" \
+          || echo "ERROR: Latest tag not found" || exit 1
 
-          echo "INFO: Latest tag = $latest_release_tag"
+           # use the tag name but remove the 'v' for the asset name to publish
+          tagname=$(echo $latest_tag | sed 's/v//')
 
-          if [ ! -z $latest_release_tag ]; then
-            latest_tag=$(echo $latest_release_tag | sed 's/v//')
-            echo "VERSION=${latest_release_tag}" >> "$GITHUB_OUTPUT"
-          else
-            echo "Latest tag is unknown"
-            exit 1
-          fi
-    - name: Checkout local
-      uses: actions/checkout@v6.0.2
-      with:
-        repository: ${{ github.repository }}
+          echo "VERSION=$tagname" >> "$GITHUB_OUTPUT"
+      - name: Checkout local
+        uses: actions/checkout@v6.0.2
+        with:
+          repository: ${{ github.repository }}
 
-    - name: Update README
-      run: |
-        echo ${{ steps.step_version.outputs.VERSION }}
-        cat << EOF > README.md
-          # waterfox-fedora-copr-ci
+      - name: Update README
+        run: |
+          echo ${{ steps.step_version.outputs.VERSION }}
+          cat << EOF > README.md
+            # waterfox-fedora-copr-ci
 
-          [Waterfox](https://github.com/BrowserWorks/waterfox) is an open-source, privacy-focused browser based on the popular open source browser with a red panda as a mascot. It is designed to be a drop-in replacement for said browser that offers enhanced privacy features, performance improvements, and customizability while maintaining compatibility with existing extensions.
+            [Waterfox](https://github.com/BrowserWorks/waterfox) is an open-source, privacy-focused browser based on the popular open source browser with a red panda as a mascot. It is designed to be a drop-in replacement for said browser that offers enhanced privacy features, performance improvements, and customizability while maintaining compatibility with existing extensions.
 
-          Building from src is a resource intensive process, and as a result this package uses the release tarball from https://cdn.waterfox.com/waterfox/releases/
+            Building from src is a resource intensive process, and as a result this package uses the release tarball from https://cdn.waterfox.com/waterfox/releases/
 
-          A GitHub actions workflow is scheduled to run daily at 12AM to check the latest version released from https://github.com/BrowserWorks/waterfox
+            A GitHub actions workflow is scheduled to run daily at 12AM to check the latest version released from https://github.com/BrowserWorks/waterfox
 
-          The COPR project repository is available from: https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox
+            The COPR project repository is available from: https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox
 
-          # Instructions
+            # Instructions
 
-          Enable the COPR repository then install the package.
+            Enable the COPR repository then install the package.
 
-          <pre>
-          sudo dnf copr enable deltacopy/waterfox
-          sudo dnf in waterfox
-          </pre>
+            <pre>
+            sudo dnf copr enable deltacopy/waterfox
+            sudo dnf in waterfox
+            </pre>
 
-          # Default search engine
+            # Default search engine
 
-          Changed from Startpage to use DuckDuckGo
+            Changed from Startpage to use DuckDuckGo
 
-          <h3> COPR build status </h3> 
+            <h3> COPR build status </h3> 
 
-          [![Copr build status](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/)
+            [![Copr build status](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/)
 
-          <h3> GitHub action workflow status </h3> 
+            <h3> GitHub action workflow status </h3> 
 
-          [![Waterfox Fedora COPR CI](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml/badge.svg)](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml)
+            [![Waterfox Fedora COPR CI](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml/badge.svg)](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml)
 
-          ## Latest version
-          <a href="https://github.com/BrowserWorks/waterfox/releases">
-            <img src="https://img.shields.io/badge/waterfox-${{ steps.step_version.outputs.VERSION }}-orange" alt="waterfox-${{ steps.step_version.outputs.VERSION }}">
-          </a>
-        EOF
-        git config --global user.name $GIT_USER
-        git config --global user.email $GIT_EMAIL
-        git add README.md
-        git commit --allow-empty -m "[Waterfox Fedora COPR CI]: Update version"
-        git push --force -v
+            ## Latest version
+            <a href="https://github.com/BrowserWorks/waterfox/releases">
+              <img src="https://img.shields.io/badge/waterfox-${{ steps.step_version.outputs.VERSION }}-orange" alt="waterfox-${{ steps.step_version.outputs.VERSION }}">
+            </a>
+          EOF
+          git config --global user.name $GIT_USER
+          git config --global user.email $GIT_EMAIL
+          git add README.md
+          git commit --allow-empty -m "[Waterfox Fedora COPR CI]: Update version"
+          git push --force -v
   UpdateFedoraCOPR:
     needs: GetLatestVersion
     runs-on: ubuntu-latest
