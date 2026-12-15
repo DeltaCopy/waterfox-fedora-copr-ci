@@ -9,6 +9,7 @@ env:
   COPR_URL: https://copr.fedorainfracloud.org
   REPO_DEV: BrowserWorks
   REPO_NAME: waterfox
+  BUILD_REPO: https://github.com/BrowserWorks/waterfox
   GIT_USER: DeltaCopy
   GIT_EMAIL: ecto1@duck.com
   SPEC: $GITHUB_WORKSPACE/specs/waterfox.spec
