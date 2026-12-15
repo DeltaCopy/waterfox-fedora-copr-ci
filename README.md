@@ -31,5 +31,5 @@
 
   ## Latest version
   <a href="https://github.com/BrowserWorks/waterfox/releases">
-    <img src="https://img.shields.io/badge/waterfox--orange" alt="waterfox-">
+    <img src="https://img.shields.io/badge/waterfox-G6.0b5-orange" alt="waterfox-G6.0b5">
   </a>
