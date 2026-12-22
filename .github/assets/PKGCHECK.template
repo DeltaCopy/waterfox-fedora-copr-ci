@@ -1,0 +1,8 @@
+package:
+    name: waterfox
+    type: copr
+    url: https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox
+    source: https://cdn.waterfox.com/waterfox/releases/$version/Linux_x86_64/waterfox-$version.tar.bz2
+    version: $version
+    update-required: $update-required
+    last-checked: $last-checked
