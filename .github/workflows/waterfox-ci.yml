@@ -60,8 +60,8 @@ jobs:
           test ! -z "$latest_tag" && echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV" \
           || echo "ERROR: Latest tag not found" || exit 1
 
-          mv ${{ env.SPEC_FILE }}.template $GITHUB_WORKSPACE/waterfox.spec
-          sed -i "s/.*%define release_tag.*/%define release_tag ${latest_tag}/" ${{ env.SPEC }}
+          mv ${{ env.SPEC }}.template $GITHUB_WORKSPACE/waterfox.spec
+          sed -i "s/.*%define release_tag.*/%define release_tag ${latest_tag}/" $GITHUB_WORKSPACE/waterfox.spec
           
           git config --global --add safe.directory $GITHUB_WORKSPACE
           git config --global user.name $GIT_USER
