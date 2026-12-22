@@ -28,8 +28,3 @@
   <h3> GitHub action workflow status </h3> 
 
   [![Waterfox Fedora COPR CI](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml/badge.svg)](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml)
-
-  ## Latest version
-  <a href="https://github.com/BrowserWorks/waterfox/releases">
-    <img src="https://img.shields.io/badge/waterfox-G6.0b5-orange" alt="waterfox-G6.0b5">
-  </a>

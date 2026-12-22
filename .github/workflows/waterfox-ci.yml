@@ -1,8 +1,6 @@
 # Build Waterfox and publish release
 name: Waterfox Fedora COPR CI
-on:
-  schedule:
-    - cron: "0 00 * * *" # At 00:00 daily
+on: workflow_dispatch
 env:
   COPR_PROJECT: waterfox
   COPR_USERNAME: deltacopy
@@ -12,7 +10,8 @@ env:
   BUILD_REPO: https://github.com/BrowserWorks/waterfox
   GIT_USER: DeltaCopy
   GIT_EMAIL: ecto1@duck.com
-  SPEC: $GITHUB_WORKSPACE/specs/waterfox.spec
+  SPEC: $GITHUB_WORKSPACE/.github/assets/waterfox.spec
+  PKG_CHECK_FILE: $GITHUB_WORKSPACE/.github/assets/PKGCHECK
   VENDOR: $GITHUB_WORKSPACE/vendor.js
   DESKTOP: $GITHUB_WORKSPACE/waterfox.desktop
   DISTR: $GITHUB_WORKSPACE/distribution.ini
@@ -41,68 +40,18 @@ jobs:
           tagname=$(echo $latest_tag | sed 's/v//')
 
           echo "VERSION=$tagname" >> "$GITHUB_OUTPUT"
-      - name: Checkout local
-        uses: actions/checkout@v6.0.2
-        with:
-          repository: ${{ github.repository }}
 
-      - name: Update README
-        run: |
-          echo ${{ steps.step_version.outputs.VERSION }}
-          cat << EOF > README.md
-            # waterfox-fedora-copr-ci
-
-            [Waterfox](https://github.com/BrowserWorks/waterfox) is an open-source, privacy-focused browser based on the popular open source browser with a red panda as a mascot. It is designed to be a drop-in replacement for said browser that offers enhanced privacy features, performance improvements, and customizability while maintaining compatibility with existing extensions.
-
-            Building from src is a resource intensive process, and as a result this package uses the release tarball from https://cdn.waterfox.com/waterfox/releases/
-
-            A GitHub actions workflow is scheduled to run daily at 12AM to check the latest version released from https://github.com/BrowserWorks/waterfox
-
-            The COPR project repository is available from: https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox
-
-            # Instructions
-
-            Enable the COPR repository then install the package.
-
-            <pre>
-            sudo dnf copr enable deltacopy/waterfox
-            sudo dnf in waterfox
-            </pre>
-
-            # Default search engine
-
-            Changed from Startpage to use DuckDuckGo
-
-            <h3> COPR build status </h3> 
-
-            [![Copr build status](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/status_image/last_build.png)](https://copr.fedorainfracloud.org/coprs/deltacopy/waterfox/package/waterfox/)
-
-            <h3> GitHub action workflow status </h3> 
-
-            [![Waterfox Fedora COPR CI](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml/badge.svg)](https://github.com/DeltaCopy/waterfox-fedora-copr-ci/actions/workflows/waterfox-ci.yml)
-
-            ## Latest version
-            <a href="https://github.com/BrowserWorks/waterfox/releases">
-              <img src="https://img.shields.io/badge/waterfox-${{ steps.step_version.outputs.VERSION }}-orange" alt="waterfox-${{ steps.step_version.outputs.VERSION }}">
-            </a>
-          EOF
-          git config --global user.name $GIT_USER
-          git config --global user.email $GIT_EMAIL
-          git add README.md
-          git commit --allow-empty -m "[Waterfox Fedora COPR CI]: Update version"
-          git push --force -v
   UpdateFedoraCOPR:
     needs: GetLatestVersion
     runs-on: ubuntu-latest
     container: fedora:latest
     steps:
+      - name: Install dependencies
+        run: sudo dnf install -y -q copr-cli python3 git gawk
+
       - name: Checkout local
         uses: actions/checkout@v6.0.2
-        with:
-          repository: ${{ github.repository }}
-          sparse-checkout-cone-mode: false
-      - name: Install dependencies
-        run: sudo dnf install -y -q copr-cli python3 git gawk jq
+
       - name: Get latest tag
         run: |
           echo ${{ needs.GetLatestVersion.outputs.VERSION }}
@@ -111,10 +60,15 @@ jobs:
           test ! -z "$latest_tag" && echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV" \
           || echo "ERROR: Latest tag not found" || exit 1
 
+          mv ${{ env.SPEC_FILE }}.template $GITHUB_WORKSPACE/waterfox.spec
           sed -i "s/.*%define release_tag.*/%define release_tag ${latest_tag}/" ${{ env.SPEC }}
-
-          echo "Print spec file"
-          cat ${{ env.SPEC }}
+          
+          git config --global --add safe.directory $GITHUB_WORKSPACE
+          git config --global user.name $GIT_USER
+          git config --global user.email ecto1@duck.com
+          git add $GITHUB_WORKSPACE/waterfox.spec
+          git commit --allow-empty -m "[Waterfox Fedora COPR CI]: Update spec file"
+          git push --force -v
 
       - name: Update copr-cli configuration
         run: |
@@ -141,15 +95,39 @@ jobs:
             git_version=$(echo "${{ env.LATEST_TAG }}" | awk -F. '{printf "%03d%03d%03d\n", $1, $2, $3}')
 
             if [[ $copr_version < $git_version ]] || [[ -z "$LATEST_COPR" ]]; then
-                echo "START_BUILD=true" >> "$GITHUB_ENV"
-                echo "Starting COPR build"
+                echo "WATERFOX_MODIFIED=1" >> "$GITHUB_ENV"
             else
-                echo "START_BUILD=false" >> "$GITHUB_ENV"
-                echo "Skipping COPR build"
+                echo "WATERFOX_MODIFIED=0" >> "$GITHUB_ENV"
             fi
           fi
-      - name: Start COPR build
-        if: env.START_BUILD == 'true'
+      - name: Check COPR build required
         run: |
-          echo "Starting COPR build"
-          copr-cli build ${{ env.COPR_PROJECT }} ${{ env.SPEC }}
+          case ${{ env.WATERFOX_MODIFIED }} in
+            1)
+              echo "Build required"
+              sed -i "s/\$version/${{ env.LATEST_TAG }}/" ${{ env.PKG_CHECK_FILE }}.template
+              sed -i "s/\$update-required/true/" ${{ env.PKG_CHECK_FILE }}.template
+              sed -i "s/\$last-checked/$(date '+%Y-%m-%d %H:%M:%S')/" ${{ env.PKG_CHECK_FILE }}.template
+
+              echo "Starting COPR build"
+              copr-cli build ${{ env.COPR_PROJECT }} $GITHUB_WORKSPACE/waterfox.spec
+            ;;
+            0)
+              echo "Build not required"
+              sed -i "s/\$version/${{ env.LATEST_TAG }}/" ${{ env.PKG_CHECK_FILE }}.template
+              sed -i "s/\$update-required/false/" ${{ env.PKG_CHECK_FILE }}.template
+              sed -i "s/\$last-checked/$(date '+%Y-%m-%d %H:%M:%S')/" ${{ env.PKG_CHECK_FILE }}.template
+
+            ;;
+            *)
+              echo "Invalid response"
+              exit 1
+          esac
+
+          cp ${{ env.PKG_CHECK_FILE }}.template $GITHUB_WORKSPACE/.pkgcheck.yml
+
+          git config user.name $GIT_USER
+          git config user.email ecto1@duck.com
+          git add $GITHUB_WORKSPACE/.pkgcheck.yml
+          git commit --allow-empty -m "[DeltaCopy/waterfox-fedora-copr-ci]: Update .pkgcheck"
+          git push --force -v
