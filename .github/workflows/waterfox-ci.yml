@@ -1,6 +1,8 @@
 # Build Waterfox and publish release
 name: Waterfox Fedora COPR CI
-on: workflow_dispatch
+on:
+  schedule:
+    - cron: "0 00 * * *" # At 00:00 daily
 env:
   COPR_PROJECT: waterfox
   COPR_USERNAME: deltacopy
@@ -62,7 +64,7 @@ jobs:
 
           mv ${{ env.SPEC }}.template $GITHUB_WORKSPACE/waterfox.spec
           sed -i "s/.*%define release_tag.*/%define release_tag ${latest_tag}/" $GITHUB_WORKSPACE/waterfox.spec
-          
+
           git config --global --add safe.directory $GITHUB_WORKSPACE
           git config --global user.name $GIT_USER
           git config --global user.email ecto1@duck.com
