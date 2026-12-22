@@ -105,7 +105,7 @@ jobs:
           case ${{ env.WATERFOX_MODIFIED }} in
             1)
               echo "Build required"
-              sed -i "s/\$version/${{ env.LATEST_TAG }}/" ${{ env.PKG_CHECK_FILE }}.template
+              sed -i -e "s/\$version/${{ env.LATEST_TAG }}/" -e "s/\$version/${{ env.LATEST_TAG }}/" ${{ env.PKG_CHECK_FILE }}.template
               sed -i "s/\$update-required/true/" ${{ env.PKG_CHECK_FILE }}.template
               sed -i "s/\$last-checked/$(date '+%Y-%m-%d %H:%M:%S')/" ${{ env.PKG_CHECK_FILE }}.template
 
